@@ -1,0 +1,40 @@
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{database}/documents {
+  function signedIn(){return request.auth != null;}
+  function admin(){return signedIn() && request.auth.token.admin == true;}
+  function teacher(){return signedIn() && (admin() || request.auth.token.teacher == true);}
+  match /rooms/{roomId}{
+   allow read, create: if signedIn();
+   allow update, delete: if teacher();
+   match /messages/{id}{
+    allow read: if signedIn();
+    allow create: if signedIn() && request.resource.data.uid == request.auth.uid && request.resource.data.text is string && request.resource.data.text.size() <= 3000;
+    allow update, delete: if teacher();
+   }
+   match /participants/{uid}{
+    allow read: if signedIn();
+    allow create, update: if signedIn() && request.auth.uid == uid;
+    allow delete: if admin() || (signedIn() && request.auth.uid == uid);
+   }
+   match /boards/{id}{
+    allow read: if signedIn();
+    allow create, update, delete: if teacher() || signedIn(); // Для режима «только преподаватель» оставьте teacher().
+   }
+   match /notes/{id}{
+    allow read: if signedIn();
+    allow create: if signedIn() && request.resource.data.uid == request.auth.uid;
+    allow update, delete: if teacher() || (signedIn() && resource.data.uid == request.auth.uid);
+   }
+   match /polls/{id}{
+    allow read: if signedIn();
+    allow create, update, delete: if teacher() || signedIn();
+   }
+   match /files/{id}{
+    allow read: if signedIn();
+    allow create: if signedIn() && request.resource.data.uid == request.auth.uid;
+    allow delete: if teacher();
+   }
+  }
+ }
+}
